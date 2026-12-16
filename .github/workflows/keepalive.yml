@@ -1,0 +1,27 @@
+name: keepalive
+
+# GitHub は60日間リポジトリに動きがないと定期実行(schedule)を自動で止める。
+# 毎月1日と15日に全ワークフローを「有効」にし直して、その期限をリセットする。
+# (コミットはしない。API で enable を呼ぶだけ)
+on:
+  schedule:
+    - cron: "0 0 1,15 * *" # JST 09:00
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Re-enable all workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          for id in $(gh api "repos/$REPO/actions/workflows?per_page=100" --jq '.workflows[] | select(.state != "disabled_manually") | .id'); do
+            gh api -X PUT "repos/$REPO/actions/workflows/$id/enable" && echo "enabled $id"
+          done
