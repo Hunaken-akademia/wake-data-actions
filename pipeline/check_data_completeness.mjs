@@ -293,6 +293,9 @@ async function scan({ afterRepair = false } = {}) {
   const exMap = countBoats(exhibition);
   const resultMap = countBoats(results);
   const activeResultMap = countBoats(results.filter((row) => !/^(ABSENT|SCRATCHED)$/i.test(String(row.result_status || ""))));
+  // フライング(F)・出遅れ(L)の艇がからむ目は返還になり、公式の確定オッズからも消える。
+  // オッズの必要数だけは、欠場と同じようにF・Lの艇も外して数える。
+  const oddsActiveResultMap = countBoats(results.filter((row) => !/^(ABSENT|SCRATCHED|F|L)$/i.test(String(row.result_status || ""))));
   const officialCancellations = await fetchOfficialCancellationKeys(expectedMap, resultMap);
 
   const aiMap = new Map();
@@ -353,8 +356,9 @@ async function scan({ afterRepair = false } = {}) {
       const deadlineOddsCount = deadlineOddsMap.get(key) || 0;
       const resultCount = resultMap.get(key)?.size || 0;
       const activeResultCount = activeResultMap.get(key)?.size || 0;
-      const oddsRequiredCount = activeResultCount >= 3
-        ? Math.min(ODDS_REQUIRED_COUNT, activeResultCount * (activeResultCount - 1) * (activeResultCount - 2))
+      const oddsActiveCount = oddsActiveResultMap.get(key)?.size || 0;
+      const oddsRequiredCount = oddsActiveCount >= 3
+        ? Math.min(ODDS_REQUIRED_COUNT, oddsActiveCount * (oddsActiveCount - 1) * (oddsActiveCount - 2))
         : ODDS_REQUIRED_COUNT;
       // 締切前は未投票組み合わせが0件のまま残るため、100点以上を正常取得とする。
       const deadlineOddsRequiredCount = Math.min(100, oddsRequiredCount);
